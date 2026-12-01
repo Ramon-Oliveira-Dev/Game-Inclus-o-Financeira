@@ -199,6 +199,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const signInLocal = (localProfileObj: UserProfile, email: string) => {
+    if (
+      !localProfileObj?.id ||
+      localProfileObj.id.startsWith("guest_") ||
+      localProfileObj.id === "local_guest"
+    ) {
+      return;
+    }
     localStorage.setItem(
       "local_profile_active",
       JSON.stringify({ ...localProfileObj, email })
@@ -215,11 +222,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   useEffect(() => {
+    // Limpa sessões de convidado já salvas sem apagar dados de contas cadastradas
+    localStorage.removeItem("guest_session");
+
     // Check if there is an active local/offline session first to prevent rate limitation blocks
     const savedLocal = localStorage.getItem("local_profile_active");
     if (savedLocal) {
       try {
         const parsed = JSON.parse(savedLocal);
+        const isSavedGuest =
+          !parsed?.id ||
+          String(parsed.id).startsWith("guest_") ||
+          parsed.id === "local_guest";
+        if (isSavedGuest) {
+          localStorage.removeItem("local_profile_active");
+          localStorage.removeItem("guest_session");
+          setProfile(null);
+          setUser(null);
+          setIsLoading(false);
+          return;
+        }
         setProfile(parsed);
         setUser({
           id: parsed.id,
@@ -233,6 +255,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return;
       } catch (e) {
         console.error("Local profile load issue:", e);
+        localStorage.removeItem("local_profile_active");
       }
     }
 
@@ -244,7 +267,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     supabase.auth.getSession().then(({ data: { session } }) => {
       const savedLocalSession = localStorage.getItem("local_profile_active");
       if (savedLocalSession) {
-        return; // Prioritize local sandbox bypass session
+        try {
+          const parsed = JSON.parse(savedLocalSession);
+          if (
+            parsed?.id &&
+            !String(parsed.id).startsWith("guest_") &&
+            parsed.id !== "local_guest"
+          ) {
+            return; // Prioritize local sandbox bypass session for registered managers
+          }
+          localStorage.removeItem("local_profile_active");
+          localStorage.removeItem("guest_session");
+        } catch (e) {
+          localStorage.removeItem("local_profile_active");
+        }
       }
       setSession(session);
       setUser(session?.user ?? null);
@@ -265,17 +301,28 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (savedLocalSession) {
         try {
           const parsed = JSON.parse(savedLocalSession);
-          setProfile(parsed);
-          setUser({
-            id: parsed.id,
-            email: parsed.email || "gestor@serra.es.gov.br",
-            app_metadata: {},
-            user_metadata: { nome: parsed.nome, municipio: parsed.municipio },
-            aud: "authenticated",
-            created_at: new Date().toISOString()
-          } as any);
-          return;
-        } catch (e) {}
+          if (
+            !parsed?.id ||
+            String(parsed.id).startsWith("guest_") ||
+            parsed.id === "local_guest"
+          ) {
+            localStorage.removeItem("local_profile_active");
+            localStorage.removeItem("guest_session");
+          } else {
+            setProfile(parsed);
+            setUser({
+              id: parsed.id,
+              email: parsed.email || "gestor@serra.es.gov.br",
+              app_metadata: {},
+              user_metadata: { nome: parsed.nome, municipio: parsed.municipio },
+              aud: "authenticated",
+              created_at: new Date().toISOString()
+            } as any);
+            return;
+          }
+        } catch (e) {
+          localStorage.removeItem("local_profile_active");
+        }
       }
 
       setSession(session);

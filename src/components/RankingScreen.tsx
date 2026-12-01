@@ -66,9 +66,9 @@ export const MODULE_DEFINITIONS = [
   },
 ];
 
-export function getScoreBreakdown(profile: DBProfile, currentGameState?: GameState) {
-  const isMe = currentGameState && (profile.id === currentGameState.player || profile.nome === currentGameState.player);
-  const currentPh = profile.modulo_atual ?? (isMe ? currentGameState.ph : 0);
+export function getScoreBreakdown(profile: DBProfile, currentGameState?: GameState, myId?: string | null) {
+  const isMe = Boolean(currentGameState && myId && profile.id === myId);
+  const currentPh = profile.modulo_atual ?? (isMe ? currentGameState!.ph : 0);
   const totalScore = profile.score_acumulado ?? 0;
 
   const phaseScores: { [phaseIndex: number]: { score: number; status: "completed" | "current" | "locked" } } = {};
@@ -131,9 +131,12 @@ export function getScoreBreakdown(profile: DBProfile, currentGameState?: GameSta
 export function RankingScreen({ gameState, onBack }: RankingScreenProps) {
   const { lang } = gameState;
   const { playClick, playTick } = useSound();
-  const { user } = useAuth();
+  const { user, isGuest } = useAuth();
   const [dbRank, setDbRank] = useState<DBProfile[]>([]);
   const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState<string | null>(null);
+
+  const myId = !isGuest && user?.id && !user.id.startsWith("guest_") ? user.id : null;
 
   // Filters state
   const [filterMode, setFilterMode] = useState<"geral" | "modulo" | "fase">("geral");
@@ -145,6 +148,7 @@ export function RankingScreen({ gameState, onBack }: RankingScreenProps) {
 
   useEffect(() => {
     const fetchRankings = async () => {
+      setFetchError(null);
       try {
         let fetchedData: DBProfile[] = [];
         if (supabase) {
@@ -154,15 +158,17 @@ export function RankingScreen({ gameState, onBack }: RankingScreenProps) {
             .order("score_acumulado", { ascending: false })
             .limit(20);
 
-          if (!error && data) {
-            fetchedData = data;
+          if (error) {
+            console.error("Ranking fetch error:", error);
+            setFetchError("Não foi possível carregar o ranking");
+          } else if (data) {
+            fetchedData = data.filter((p) => !String(p.id).startsWith("guest_"));
           }
         }
 
-        // Merge local active user if not in database
-        if (user || gameState.player) {
-          const myId = user?.id || "local_player";
-          const exists = fetchedData.some((p) => p.id === myId || p.nome === gameState.player);
+        // Merge local active user if not in database (never for guests)
+        if (!isGuest && myId) {
+          const exists = fetchedData.some((p) => p.id === myId);
           if (!exists && gameState.player) {
             fetchedData.push({
               id: myId,
@@ -175,7 +181,7 @@ export function RankingScreen({ gameState, onBack }: RankingScreenProps) {
           } else {
             // Update local user score in list
             fetchedData = fetchedData.map((p) => {
-              if (p.id === myId || p.nome === gameState.player) {
+              if (p.id === myId) {
                 return {
                   ...p,
                   score_acumulado: Math.max(p.score_acumulado || 0, gameState.score),
@@ -190,13 +196,14 @@ export function RankingScreen({ gameState, onBack }: RankingScreenProps) {
         setDbRank(fetchedData);
       } catch (e) {
         console.warn("Ranking fetch notice:", e);
+        setFetchError("Não foi possível carregar o ranking");
         setDbRank([]);
       } finally {
         setLoading(false);
       }
     };
     fetchRankings();
-  }, [user, gameState]);
+  }, [user, isGuest, myId, gameState]);
 
   // Sort rank based on active filter
   const getSortedRank = () => {
@@ -205,15 +212,15 @@ export function RankingScreen({ gameState, onBack }: RankingScreenProps) {
       return list.sort((a, b) => (b.score_acumulado || 0) - (a.score_acumulado || 0));
     } else if (filterMode === "modulo") {
       return list.sort((a, b) => {
-        const bMod = getScoreBreakdown(b, gameState).moduleScores[selectedModule]?.score || 0;
-        const aMod = getScoreBreakdown(a, gameState).moduleScores[selectedModule]?.score || 0;
+        const bMod = getScoreBreakdown(b, gameState, myId).moduleScores[selectedModule]?.score || 0;
+        const aMod = getScoreBreakdown(a, gameState, myId).moduleScores[selectedModule]?.score || 0;
         if (bMod !== aMod) return bMod - aMod;
         return (b.score_acumulado || 0) - (a.score_acumulado || 0);
       });
     } else if (filterMode === "fase") {
       return list.sort((a, b) => {
-        const bPhase = getScoreBreakdown(b, gameState).phaseScores[selectedPhase]?.score || 0;
-        const aPhase = getScoreBreakdown(a, gameState).phaseScores[selectedPhase]?.score || 0;
+        const bPhase = getScoreBreakdown(b, gameState, myId).phaseScores[selectedPhase]?.score || 0;
+        const aPhase = getScoreBreakdown(a, gameState, myId).phaseScores[selectedPhase]?.score || 0;
         if (bPhase !== aPhase) return bPhase - aPhase;
         return (b.score_acumulado || 0) - (a.score_acumulado || 0);
       });
@@ -223,7 +230,7 @@ export function RankingScreen({ gameState, onBack }: RankingScreenProps) {
 
   const sortedRank = getSortedRank();
 
-  const myRankIndex = sortedRank.findIndex((p) => p.id === user?.id || p.nome === gameState.player);
+  const myRankIndex = !isGuest && myId ? sortedRank.findIndex((p) => p.id === myId) : -1;
   const myRankPos = myRankIndex >= 0 ? myRankIndex + 1 : null;
   const myData = myRankIndex >= 0 ? sortedRank[myRankIndex] : null;
 
@@ -344,7 +351,7 @@ export function RankingScreen({ gameState, onBack }: RankingScreenProps) {
             )}
 
             {filterMode === "fase" && (
-              <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 scrollbar-none">
+              <div className="flex items-center gap-1.5 flex-wrap pb-1 sm:pb-0">
                 {phaseList.slice(0, 10).map((p, idx) => (
                   <button
                     key={`phase-filter-${idx}`}
@@ -384,17 +391,23 @@ export function RankingScreen({ gameState, onBack }: RankingScreenProps) {
           </div>
         ) : (
           <>
+            {fetchError && (
+              <div className="w-full p-4 rounded-2xl bg-red-950/40 border border-red-500/40 text-center text-red-300 text-sm font-bold mb-6">
+                ⚠️ {fetchError}
+              </div>
+            )}
+
             {/* Podium */}
-            <div className="flex items-end justify-center gap-2 md:gap-6 mb-12 h-64 mt-16">
+            <div className="flex items-end justify-center gap-2 md:gap-6 mb-12 h-auto min-h-[220px] mt-16">
               {podium.map((pl, i) => {
-                if (!pl) return <div key={i} className="w-[30%] max-w-[140px]" />;
+                if (!pl) return <div key={i} className="w-[31%] max-w-[190px]" />;
                 const isFirst = i === 1;
                 const rankPos = isFirst ? 1 : i === 0 ? 2 : 3;
 
                 const heights = {
-                  1: "h-48 md:h-56",
-                  2: "h-40 md:h-48",
-                  3: "h-32 md:h-40",
+                  1: "h-auto min-h-[210px] md:min-h-[240px] pb-4",
+                  2: "h-auto min-h-[180px] md:min-h-[210px] pb-4",
+                  3: "h-auto min-h-[160px] md:min-h-[190px] pb-4",
                 };
                 const colors = {
                   1: "from-yellow-500/20 to-yellow-600/5 border-yellow-400/50 shadow-[0_0_30px_rgba(250,204,21,0.3)]",
@@ -403,7 +416,7 @@ export function RankingScreen({ gameState, onBack }: RankingScreenProps) {
                 };
                 const medals = { 1: "🥇", 2: "🥈", 3: "🥉" };
 
-                const breakdown = getScoreBreakdown(pl, gameState);
+                const breakdown = getScoreBreakdown(pl, gameState, myId);
                 const activeScoreDisplay =
                   filterMode === "geral"
                     ? breakdown.totalScore
@@ -426,13 +439,13 @@ export function RankingScreen({ gameState, onBack }: RankingScreenProps) {
                       playClick();
                       setSelectedPlayerDetail(pl);
                     }}
-                    className={`w-[30%] max-w-[160px] ${
+                    className={`w-[31%] max-w-[190px] ${
                       heights[rankPos as keyof typeof heights]
                     } bg-gradient-to-t ${
                       colors[rankPos as keyof typeof colors]
-                    } rounded-t-2xl border-t border-x flex flex-col items-center p-2.5 relative backdrop-blur-sm cursor-pointer hover:scale-[1.03] transition-all group`}
+                    } rounded-t-2xl border-t border-x flex flex-col items-center p-2 md:p-3 relative backdrop-blur-sm cursor-pointer hover:scale-[1.03] transition-all group`}
                   >
-                    <div className="absolute -top-10 left-1/2 -translate-x-1/2 flex flex-col items-center">
+                    <div className="absolute -top-9 md:-top-11 left-1/2 -translate-x-1/2 flex flex-col items-center">
                       <div
                         className={`w-12 h-12 md:w-16 md:h-16 rounded-full bg-[#050b14] border-2 shadow-xl flex items-center justify-center overflow-hidden z-10 ${
                           rankPos === 1
@@ -449,22 +462,23 @@ export function RankingScreen({ gameState, onBack }: RankingScreenProps) {
                           iconClassName="w-6 h-6"
                         />
                       </div>
-                      <div className="text-xl md:text-2xl mt-[-10px] z-20 drop-shadow-md">
+                      <div className="text-base md:text-xl mt-[-8px] md:mt-[-10px] z-20 drop-shadow-md">
                         {medals[rankPos as keyof typeof medals]}
                       </div>
                     </div>
 
-                    <div className="mt-8 md:mt-10 flex flex-col items-center text-center w-full">
+                    <div className="mt-8 md:mt-11 flex flex-col items-center text-center w-full">
                       <h3
-                        className={`font-bold truncate w-full ${
-                          isFirst ? "text-xs md:text-base text-yellow-100" : "text-[11px] md:text-sm text-white/90"
+                        title={pl.nome}
+                        className={`font-bold line-clamp-2 break-words text-balance w-full ${
+                          isFirst ? "text-[11px] md:text-sm text-yellow-100" : "text-[10px] md:text-xs text-white/95"
                         }`}
                       >
                         {pl.nome}
                       </h3>
 
                       {/* Module / Phase Badge */}
-                      <div className="my-1 px-1.5 py-0.5 rounded-full bg-black/40 border border-white/10 text-[9px] md:text-[10px] text-cyan-300 font-bold uppercase tracking-wider flex items-center gap-1">
+                      <div className="my-1 px-2 py-0.5 rounded-full bg-black/40 border border-white/10 text-[9px] md:text-[10px] text-cyan-300 font-bold uppercase tracking-wider whitespace-nowrap flex items-center gap-1">
                         <span>
                           M{breakdown.moduleNumber} • F{breakdown.faseNumber}
                         </span>
@@ -472,7 +486,7 @@ export function RankingScreen({ gameState, onBack }: RankingScreenProps) {
 
                       <div
                         className={`font-black ${
-                          isFirst ? "text-lg md:text-2xl text-yellow-400" : "text-base md:text-xl text-white"
+                          isFirst ? "text-base md:text-xl text-yellow-400" : "text-sm md:text-lg text-white"
                         }`}
                       >
                         {activeScoreDisplay}
@@ -489,9 +503,9 @@ export function RankingScreen({ gameState, onBack }: RankingScreenProps) {
             {/* List 4 to N */}
             <div className="flex flex-col gap-3">
               {listPlayers.map((pl, idx) => {
-                const isMe = pl.id === user?.id || pl.nome === gameState.player;
+                const isMe = Boolean(myId && pl.id === myId);
                 const rankNum = idx + 4;
-                const breakdown = getScoreBreakdown(pl, gameState);
+                const breakdown = getScoreBreakdown(pl, gameState, myId);
 
                 const activeScoreDisplay =
                   filterMode === "geral"
@@ -566,39 +580,61 @@ export function RankingScreen({ gameState, onBack }: RankingScreenProps) {
       </div>
 
       {/* Sticky Footer: My Position */}
-      {!loading && myData && (
+      {!loading && (isGuest || myData) && (
         <div className="fixed bottom-20 md:bottom-0 left-0 right-0 z-50 bg-[#050b14]/90 backdrop-blur-xl border-t border-white/10 p-3 md:p-5 shadow-[0_-10px_30px_rgba(0,0,0,0.6)]">
           <div className="max-w-4xl mx-auto flex items-center justify-between gap-4">
-            <div className="flex items-center gap-3 sm:gap-4 min-w-0">
-              <div className="w-10 h-10 sm:w-12 sm:h-12 bg-gradient-to-tr from-blue-600 to-indigo-600 rounded-xl flex items-center justify-center shadow-lg shrink-0 border border-blue-400/30">
-                <span className="font-black text-base sm:text-xl text-white">
-                  #{myRankPos}
-                </span>
-              </div>
-              <div className="flex flex-col min-w-0">
-                <span className="text-[10px] text-white/50 font-bold tracking-widest uppercase mb-0.5">
-                  {lang === "pt" ? "Sua Posição" : lang === "es" ? "Tu Posición" : "Your Position"}
-                </span>
-                <span className="font-bold text-white text-xs sm:text-base truncate">
-                  {myData.nome}
-                </span>
-              </div>
-            </div>
-            <div className="text-right shrink-0 flex items-center gap-3">
-              <div>
-                <div className="font-black text-lg md:text-2xl text-cyan-400">
-                  {filterMode === "geral"
-                    ? getScoreBreakdown(myData, gameState).totalScore
-                    : filterMode === "modulo"
-                    ? getScoreBreakdown(myData, gameState).moduleScores[selectedModule]?.score || 0
-                    : getScoreBreakdown(myData, gameState).phaseScores[selectedPhase]?.score || 0}{" "}
-                  <span className="text-xs md:text-sm text-white/40 font-bold">PTS</span>
+            {isGuest ? (
+              <div className="flex items-center gap-3 sm:gap-4 min-w-0 w-full">
+                <div className="w-10 h-10 sm:w-12 sm:h-12 bg-white/5 rounded-xl flex items-center justify-center shadow-lg shrink-0 border border-white/10">
+                  <Lock className="w-5 h-5 text-amber-400" />
                 </div>
-                <div className="text-[9px] text-white/50">
-                  Módulo {getScoreBreakdown(myData, gameState).moduleNumber} • Fase {getScoreBreakdown(myData, gameState).faseNumber}
+                <div className="flex flex-col min-w-0">
+                  <span className="text-[10px] text-white/50 font-bold tracking-widest uppercase mb-0.5">
+                    {lang === "pt" ? "Sua Posição" : lang === "es" ? "Tu Posición" : "Your Position"}
+                  </span>
+                  <span className="font-bold text-amber-300 text-xs sm:text-base">
+                    {lang === "pt"
+                      ? "Convidado: sua pontuação não entra no ranking"
+                      : lang === "es"
+                      ? "Invitado: tu puntuación no entra en el ranking"
+                      : "Guest: your score is not included in the ranking"}
+                  </span>
                 </div>
               </div>
-            </div>
+            ) : myData ? (
+              <>
+                <div className="flex items-center gap-3 sm:gap-4 min-w-0">
+                  <div className="w-10 h-10 sm:w-12 sm:h-12 bg-gradient-to-tr from-blue-600 to-indigo-600 rounded-xl flex items-center justify-center shadow-lg shrink-0 border border-blue-400/30">
+                    <span className="font-black text-base sm:text-xl text-white">
+                      #{myRankPos}
+                    </span>
+                  </div>
+                  <div className="flex flex-col min-w-0">
+                    <span className="text-[10px] text-white/50 font-bold tracking-widest uppercase mb-0.5">
+                      {lang === "pt" ? "Sua Posição" : lang === "es" ? "Tu Posición" : "Your Position"}
+                    </span>
+                    <span className="font-bold text-cyan-300 text-xs sm:text-sm">
+                      {lang === "pt" ? "Posição Oficial no Ranking" : "Official Ranking Position"}
+                    </span>
+                  </div>
+                </div>
+                <div className="text-right shrink-0 flex items-center gap-3">
+                  <div>
+                    <div className="font-black text-lg md:text-2xl text-cyan-400">
+                      {filterMode === "geral"
+                        ? getScoreBreakdown(myData, gameState, myId).totalScore
+                        : filterMode === "modulo"
+                        ? getScoreBreakdown(myData, gameState, myId).moduleScores[selectedModule]?.score || 0
+                        : getScoreBreakdown(myData, gameState, myId).phaseScores[selectedPhase]?.score || 0}{" "}
+                      <span className="text-xs md:text-sm text-white/40 font-bold">PTS</span>
+                    </div>
+                    <div className="text-[9px] text-white/50">
+                      Módulo {getScoreBreakdown(myData, gameState, myId).moduleNumber} • Fase {getScoreBreakdown(myData, gameState, myId).faseNumber}
+                    </div>
+                  </div>
+                </div>
+              </>
+            ) : null}
           </div>
         </div>
       )}
@@ -626,7 +662,7 @@ export function RankingScreen({ gameState, onBack }: RankingScreenProps) {
 
               {/* Modal Header */}
               {(() => {
-                const breakdown = getScoreBreakdown(selectedPlayerDetail, gameState);
+                const breakdown = getScoreBreakdown(selectedPlayerDetail, gameState, myId);
                 return (
                   <div>
                     <div className="flex items-center gap-4 mb-6 pb-5 border-b border-white/10">

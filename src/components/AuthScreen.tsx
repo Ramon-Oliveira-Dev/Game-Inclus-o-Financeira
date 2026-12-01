@@ -15,7 +15,6 @@ import {
   LineChart,
   Users,
   Scale,
-  Play,
   MapPin,
   Lock,
   Eye,
@@ -112,9 +111,9 @@ export function AuthScreen({ onLogin, lang, setLang, onOpenAdmin }: AuthScreenPr
       }
 
       try {
-        const rawTrack =
-          localStorage.getItem(`rs_track_progress_${profileId}`) ||
-          localStorage.getItem("rs_track_progress_guest");
+        const rawTrack = localStorage.getItem(
+          `rs_track_progress_${profileId}`,
+        );
         if (rawTrack) {
           const parsedTrack = JSON.parse(rawTrack);
           completedModulesCount = Object.values(parsedTrack).filter(
@@ -282,47 +281,6 @@ export function AuthScreen({ onLogin, lang, setLang, onOpenAdmin }: AuthScreenPr
       localProfileObj,
       managerPassword,
     );
-  };
-
-  const handleGuestLogin = (customName?: string, customSchool?: string) => {
-    const defaultSchool =
-      customSchool || city || ES_SERRA_SCHOOLS[0]?.name || "EMEF MÁRIO VALADARES";
-    const schoolAvatar = getAvatarForSchool(defaultSchool);
-    const guestId = `guest_${Date.now()}`;
-    const guestEmail = `visitante_${Date.now()}@serra.es.gov.br`;
-    const finalName = (customName || name).trim();
-    const guestName =
-      finalName ||
-      (lang === "pt"
-        ? "Gestor(a) Não Cadastrado(a)"
-        : lang === "es"
-          ? "Gestor(a) No Registrado(a)"
-          : "Non-Registered Manager");
-
-    // Garante estado 100% zerado ao entrar como convidado/não cadastrado
-    try {
-      localStorage.removeItem("game_state_data_guest");
-      localStorage.removeItem(`game_state_data_${guestId}`);
-      localStorage.removeItem(`rs_track_progress_${guestId}`);
-      localStorage.removeItem("rs_track_progress_guest");
-    } catch (e) {}
-
-    const localProfileObj = {
-      id: guestId,
-      nome: guestName,
-      municipio: defaultSchool,
-      score_acumulado: 0,
-      avatar_url: schoolAvatar,
-    };
-
-    signInLocal(localProfileObj, guestEmail);
-
-    onLogin({
-      name: guestName,
-      city: defaultSchool,
-      email: guestEmail,
-      isGuest: true,
-    });
   };
 
   const handleLoginSubmit = async (e: React.FormEvent) => {
@@ -1201,26 +1159,9 @@ export function AuthScreen({ onLogin, lang, setLang, onOpenAdmin }: AuthScreenPr
                     <motion.div
                       initial={{ opacity: 0, y: -6 }}
                       animate={{ opacity: 1, y: 0 }}
-                      className="text-red-400 text-[11px] sm:text-[12px] p-2.5 rounded-xl bg-red-500/10 border border-red-500/30 text-center backdrop-blur-md font-medium space-y-2 shadow-lg"
+                      className="text-red-400 text-[11px] sm:text-[12px] p-2.5 rounded-xl bg-red-500/10 border border-red-500/30 text-center backdrop-blur-md font-medium shadow-lg"
                     >
                       <div>{errorMsg}</div>
-                      {authMode === "login" && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            playClick();
-                            handleGuestLogin(name, city);
-                          }}
-                          className="w-full bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-500/40 text-cyan-300 font-bold text-[11px] py-1.5 px-3 rounded-lg transition-all cursor-pointer flex items-center justify-center gap-1.5 shadow-[0_0_12px_rgba(0,240,255,0.15)]"
-                        >
-                          <UserCheck className="w-3.5 h-3.5 text-cyan-400" />
-                          <span>
-                            {lang === "pt"
-                              ? `Entrar como "${name.trim() || "Gestor"}" (Não Cadastrado)`
-                              : `Enter as "${name.trim() || "Manager"}" (Non-Registered)`}
-                          </span>
-                        </button>
-                      )}
                     </motion.div>
                   )}
 
@@ -1282,38 +1223,6 @@ export function AuthScreen({ onLogin, lang, setLang, onOpenAdmin }: AuthScreenPr
                         )}
                       </span>
                     )}
-                  </motion.button>
-
-                  <div className="flex items-center justify-center gap-3 my-1">
-                    <div className="h-[1px] bg-gradient-to-r from-transparent via-white/15 to-transparent flex-1" />
-                    <span className="text-[9px] text-white/35 uppercase font-mono tracking-widest font-semibold">
-                      {lang === "pt" ? "OU ACESSO RÁPIDO" : lang === "es" ? "O ACCESO RÁPIDO" : "OR QUICK ACCESS"}
-                    </span>
-                    <div className="h-[1px] bg-gradient-to-r from-transparent via-white/15 to-transparent flex-1" />
-                  </div>
-
-                  <motion.button
-                    whileHover={{ scale: 1.015 }}
-                    whileTap={{ scale: 0.985 }}
-                    type="button"
-                    onClick={() => {
-                      playClick();
-                      handleGuestLogin(name, city);
-                    }}
-                    className="w-full bg-[#131b2e]/60 hover:bg-[#1a253e]/80 border border-white/10 hover:border-cyan-500/40 text-slate-200 hover:text-white font-bold uppercase tracking-[0.08em] text-[11px] sm:text-[12px] py-[8px] sm:py-[9px] rounded-xl flex items-center justify-center gap-2 cursor-pointer transition-all duration-200 shadow-inner"
-                  >
-                    <Play className="w-3.5 h-3.5 text-cyan-400" />
-                    <span>
-                      {name.trim()
-                        ? (lang === "pt"
-                            ? `Acessar como "${name.trim()}" (Não Cadastrado)`
-                            : `Access as "${name.trim()}" (Non-Registered)`)
-                        : (lang === "pt"
-                            ? "Acessar como Gestor Não Cadastrado"
-                            : lang === "es"
-                              ? "Acceder como Gestor No Registrado"
-                              : "Access as Non-Registered Manager")}
-                    </span>
                   </motion.button>
                 </form>
               </div>

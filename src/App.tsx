@@ -74,6 +74,7 @@ function AppContent() {
           if (parsed.gameState) {
             return {
               ...parsed.gameState,
+              phaseStartScore: parsed.gameState.phaseStartScore ?? 0,
               decisionHistory: parsed.gameState.decisionHistory || [],
               activeTriggers: parsed.gameState.activeTriggers || [],
               isPausedForEvent: parsed.gameState.isPausedForEvent || false,
@@ -87,6 +88,7 @@ function AppContent() {
       ph: 0,
       sc: 0,
       score: 0,
+      phaseStartScore: 0,
       qual: 70,
       sust: 60,
       budget: 500,
@@ -146,6 +148,7 @@ function AppContent() {
         ph: 0,
         sc: 0,
         score: 0,
+        phaseStartScore: 0,
         qual: 70,
         sust: 60,
         budget: getPhases(lang)[0]?.budget || 500,
@@ -180,6 +183,7 @@ function AppContent() {
           if (parsed.gameState) {
             setGameState({
               ...parsed.gameState,
+              phaseStartScore: parsed.gameState.phaseStartScore ?? 0,
               player: profile?.nome || parsed.gameState.player || "Gestor(a)",
               decisionHistory: parsed.gameState.decisionHistory || [],
               activeTriggers: parsed.gameState.activeTriggers || [],
@@ -197,6 +201,7 @@ function AppContent() {
         ph: 0,
         sc: 0,
         score: 0,
+        phaseStartScore: 0,
         qual: 70,
         sust: 60,
         budget: getPhases(lang)[0]?.budget || 500,
@@ -288,6 +293,9 @@ function AppContent() {
 
   const handleStartGame = (partialState: Partial<GameState> & { resume?: boolean }) => {
     if (partialState.resume) {
+      if (gameState.sc === 0 && !gameState.answered) {
+        setGameState(prev => ({ ...prev, phaseStartScore: prev.score }));
+      }
       setCurrentTab("game");
       return;
     }
@@ -298,6 +306,7 @@ function AppContent() {
       ph: 0,
       sc: 0,
       score: 0,
+      phaseStartScore: 0,
       qual: 70,
       sust: 60,
       budget: getPhases(lang)[0].budget,
@@ -342,6 +351,7 @@ function AppContent() {
       ...prev,
       ph: prev.ph + 1,       // Sobe um módulo
       sc: 0,                 // Reseta para o primeiro cenário do novo módulo
+      phaseStartScore: prev.score, // Guarda instantâneo do score no início da nova fase
       qual: 50,              // Reseta barra de qualidade para o valor base do novo módulo
       sust: 50,              // Reseta barra fiscal para o valor base
       budget: getPhases(lang)[prev.ph + 1]?.budget || 500, // Orçamento inicial do próximo módulo
@@ -355,8 +365,9 @@ function AppContent() {
     setGameState(prev => ({
       ...prev,
       sc: 0,                 // Volta para o primeiro cenário do MÓDULO ATUAL
-      qual: 50,              // Reseta os danos feitos na qualidade
-      sust: 50,              // Reseta os danos fiscais
+      score: prev.phaseStartScore ?? 0, // Restaura o score para o instantâneo do início da fase
+      qual: 70,              // Restaura o valor inicial de Qualidade da partida (70)
+      sust: 60,              // Restaura o valor inicial Fiscal da partida (60)
       budget: getPhases(lang)[prev.ph]?.budget || 500, // Volta para o budget inicial deste módulo
     }));
     setScreen("main");
@@ -493,11 +504,13 @@ function AppContent() {
           setGameState={setGameState}
         />
       </div>
-      <div className={`fixed w-full flex flex-row items-center justify-center px-4 z-40 pointer-events-none ${screen === "main" ? "bottom-24 md:bottom-3" : "bottom-3"}`}>
-         <div className="font-medium text-[8.5px] sm:text-[10.5px] tracking-[1.5px] sm:tracking-[2px] text-cyan-400/70 sm:text-cyan-400/80 text-center drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]">
-           UFES &nbsp;|&nbsp; GRUPGIE &nbsp;|&nbsp; R&S PROJECT © 2026
-         </div>
-      </div>
+      {!(screen === "main" && currentTab === "result") && (
+        <div className={`fixed w-full flex flex-row items-center justify-center px-4 z-40 pointer-events-none ${screen === "main" ? "bottom-24 md:bottom-3" : "bottom-3"}`}>
+          <div className="font-medium text-[8.5px] sm:text-[10.5px] tracking-[1.5px] sm:tracking-[2px] text-cyan-400/70 sm:text-cyan-400/80 text-center drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]">
+            UFES &nbsp;|&nbsp; GRUPGIE &nbsp;|&nbsp; R&S PROJECT © 2026
+          </div>
+        </div>
+      )}
       <PWAInstallModal isOpen={isPWAOpen} onClose={() => setIsPWAOpen(false)} lang={lang} />
       <GameManualModal isOpen={isManualOpen} onClose={() => setIsManualOpen(false)} lang={lang} />
       <AdminModal isOpen={isAdminOpen} onClose={() => setIsAdminOpen(false)} lang={lang} />

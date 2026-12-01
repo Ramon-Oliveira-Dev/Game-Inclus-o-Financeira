@@ -152,7 +152,7 @@ export function StatInfoModal({ isOpen, onClose, type, gameState, lang }: StatIn
             <button
               onClick={() => handleTabChange("budget")}
               onMouseEnter={playTick}
-              className={`flex-1 min-w-[120px] flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
+              className={`flex-1 min-w-fit whitespace-nowrap flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
                 activeTab === "budget"
                   ? "bg-emerald-500/15 border-emerald-500/50 text-emerald-300 shadow-[0_0_15px_rgba(16,185,129,0.15)]"
                   : "bg-white/[0.03] border-white/5 text-white/50 hover:bg-white/[0.08] hover:text-white"
@@ -160,14 +160,16 @@ export function StatInfoModal({ isOpen, onClose, type, gameState, lang }: StatIn
             >
               <span className="text-sm">💰</span>
               <span>{lang === "pt" ? "Orçamento" : lang === "es" ? "Presupuesto" : "Budget"}</span>
-              <span className="ml-auto text-[10px] font-mono opacity-80">{gameState.budget}k</span>
+              <span className="ml-auto text-[10px] font-mono opacity-80 whitespace-nowrap">
+                R$ {(gameState.budget * 1000).toLocaleString("pt-BR")},00
+              </span>
             </button>
 
             {/* Tab Estrela / Score */}
             <button
               onClick={() => handleTabChange("score")}
               onMouseEnter={playTick}
-              className={`flex-1 min-w-[120px] flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
+              className={`flex-1 min-w-fit whitespace-nowrap flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
                 activeTab === "score"
                   ? "bg-yellow-500/15 border-yellow-500/50 text-yellow-300 shadow-[0_0_15px_rgba(245,158,11,0.15)]"
                   : "bg-white/[0.03] border-white/5 text-white/50 hover:bg-white/[0.08] hover:text-white"
@@ -175,14 +177,14 @@ export function StatInfoModal({ isOpen, onClose, type, gameState, lang }: StatIn
             >
               <span className="text-sm">⭐</span>
               <span>{lang === "pt" ? "Pontuação" : lang === "es" ? "Puntuación" : "Score"}</span>
-              <span className="ml-auto text-[10px] font-mono opacity-80">{gameState.score}</span>
+              <span className="ml-auto text-[10px] font-mono opacity-80 whitespace-nowrap">{gameState.score}</span>
             </button>
 
             {/* Tab Fogo / Combo */}
             <button
               onClick={() => handleTabChange("combo")}
               onMouseEnter={playTick}
-              className={`flex-1 min-w-[120px] flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
+              className={`flex-1 min-w-fit whitespace-nowrap flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
                 activeTab === "combo"
                   ? "bg-orange-500/15 border-orange-500/50 text-orange-300 shadow-[0_0_15px_rgba(249,115,22,0.15)]"
                   : "bg-white/[0.03] border-white/5 text-white/50 hover:bg-white/[0.08] hover:text-white"
@@ -190,7 +192,7 @@ export function StatInfoModal({ isOpen, onClose, type, gameState, lang }: StatIn
             >
               <span className="text-sm">🔥</span>
               <span>{lang === "pt" ? "Sequência" : lang === "es" ? "Racha" : "Combo"}</span>
-              <span className="ml-auto text-[10px] font-mono opacity-80">
+              <span className="ml-auto text-[10px] font-mono opacity-80 whitespace-nowrap">
                 {gameState.combo > 0 ? `x${gameState.combo}` : "0"}
               </span>
             </button>
@@ -216,8 +218,8 @@ export function StatInfoModal({ isOpen, onClose, type, gameState, lang }: StatIn
                       <Sparkles className="w-3.5 h-3.5" />
                       {lang === "pt" ? "Saldo Orçamentário Atual" : lang === "es" ? "Saldo Presupuestario Actual" : "Current Budget Balance"}
                     </div>
-                    <div className="text-3xl sm:text-4xl font-black text-white font-mono tracking-tight flex items-baseline gap-2">
-                      <span className="text-emerald-400">R$ {(gameState.budget * 1000).toLocaleString("pt-BR")},00</span>
+                    <div className="text-2xl sm:text-3xl md:text-4xl font-black text-white font-mono tracking-tight flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                      <span className="text-emerald-400 whitespace-nowrap">R$ {(gameState.budget * 1000).toLocaleString("pt-BR")},00</span>
                       <span className="text-xs text-emerald-300/70 font-sans font-normal">(Saldo Atual em Caixa)</span>
                     </div>
 

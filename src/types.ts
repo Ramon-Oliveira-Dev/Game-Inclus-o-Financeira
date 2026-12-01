@@ -62,6 +62,7 @@ export interface GameState {
   ph: number;
   sc: number;
   score: number;
+  phaseStartScore?: number;
   qual: number;
   sust: number;
   budget: number;

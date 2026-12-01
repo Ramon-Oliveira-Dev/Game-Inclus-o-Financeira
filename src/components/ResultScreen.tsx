@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from "react";
-import { Trophy, RefreshCw } from "lucide-react";
+import { Trophy, RefreshCw, ChevronRight } from "lucide-react";
 import { GameState } from "../types";
 import { getAllAch, getScenarios } from "../data";
 import { useSound } from "../hooks/useSound";
@@ -7,6 +7,7 @@ import { t } from "../locales";
 import { supabase } from "../lib/supabase";
 import { useAuth } from "../contexts/AuthContext";
 import { motion } from "framer-motion";
+import { verificarObrigacaoNaoCumprida } from "../config/obrigacoesLegais";
 
 interface ResultScreenProps {
   gameState: GameState;
@@ -123,173 +124,226 @@ export function ResultScreen({
     }
   }, [gameState.player, gameState.score, title, isGuest, user]);
 
+  const scenariosDaFase = getScenarios(lang)[gameState.ph] || [];
+  const faseConcluida =
+    scenariosDaFase.length > 0 &&
+    gameState.sc >= scenariosDaFase.length - 1 &&
+    gameState.answered;
+
   const zeroQuality = gameState.qual <= 0;
   const zeroFiscal = gameState.sust <= 0;
   const zeroBudget = gameState.budget <= 0;
+  const existeObrigacaoNaoCumprida = faseConcluida
+    ? verificarObrigacaoNaoCumprida(
+        gameState.ph,
+        gameState.decisionHistory,
+        scenariosDaFase
+      )
+    : false;
 
-  const isApproved = gameState.qual >= 60 && gameState.sust >= 40 && gameState.budget > 0;
-  const failedQuality = gameState.qual < 60;
-  const failedFiscal = gameState.sust < 40;
+  const isGameOver =
+    zeroQuality || zeroFiscal || (zeroBudget && existeObrigacaoNaoCumprida);
+  const isApproved = !isGameOver;
+
+  const sortedAch = [...allAch].sort((a, b) => {
+    const aOk = earned.includes(a) ? 1 : 0;
+    const bOk = earned.includes(b) ? 1 : 0;
+    return bOk - aOk;
+  });
 
   return (
     <div className="w-full p-0 flex flex-col min-h-full">
-      <div className="w-full flex-1 flex flex-col py-3 md:py-6 px-3 md:px-4">
-        <div className="w-full max-w-3xl mx-auto flex flex-col items-center flex-1">
+      <div className="w-full flex-1 flex flex-col py-2.5 md:py-5 px-3 md:px-4">
+        <div className="w-full max-w-[720px] mx-auto flex flex-col items-center gap-2.5 md:gap-3.5 flex-1">
           
-          {/* Header Score Info */}
+          {/* 1. Hero Score & Classification Card (Centered Symmetry + Integrated Ranking CTA) */}
           <motion.div
-            className="w-full max-w-2xl text-center shrink-0 mb-1 md:mb-3"
-            initial={{ scale: 0.9, opacity: 0 }}
+            className="w-full bg-gradient-to-b from-[#0d152a]/90 via-[#0a0f1e]/85 to-[#070b16]/90 backdrop-blur-xl border border-white/10 rounded-2xl px-4 py-3 md:p-5 text-center shrink-0 relative overflow-hidden shadow-[0_8px_30px_rgba(0,0,0,0.45)]"
+            initial={{ scale: 0.95, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
-            transition={{ type: "spring", bounce: 0.4, duration: 0.6 }}
+            transition={{ type: "spring", bounce: 0.35, duration: 0.5 }}
           >
-            <motion.div
-              className="inline-block"
-              style={{ fontSize: "clamp(2rem, 5vh, 2.75rem)", filter: "drop-shadow(0 0 15px rgba(245, 200, 66, 0.25))" }}
-              initial={{ y: -20, opacity: 0 }}
-              animate={{ y: 0, opacity: 1 }}
-              transition={{ type: "spring", bounce: 0.6, delay: 0.2 }}
-            >
-              {trophy}
-            </motion.div>
-            
-            <motion.div
-              className="font-mono font-black text-center select-none leading-none tracking-tight mb-0.5"
-              style={{ 
-                fontSize: "clamp(2.25rem, 6vh, 3.25rem)",
-                background: "linear-gradient(135deg, #fccd33, #ff7e5f)",
-                WebkitBackgroundClip: "text",
-                WebkitTextFillColor: "transparent",
-              }}
-              initial={{ scale: 0.5, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              transition={{ type: "spring", bounce: 0.4, delay: 0.4 }}
-            >
-              {gameState.score}
-            </motion.div>
-            
-            <div className="text-[10px] md:text-xs text-slate-400 font-bold uppercase tracking-wider mb-0.5">
+            <div className="absolute -top-12 left-1/2 -translate-x-1/2 w-48 h-24 bg-amber-500/10 rounded-full blur-2xl pointer-events-none" />
+
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-cyan-500/10 border border-cyan-500/20 text-[9px] md:text-[10px] font-mono font-bold uppercase tracking-widest text-cyan-400 mb-1">
+              <span>{t(lang, "hud_phase")} {gameState.ph + 1}</span>
+              <span className="opacity-40">&bull;</span>
+              <span>{lang === "pt" ? "Relatório de Gestão" : lang === "es" ? "Informe de Gestión" : "Management Report"}</span>
+            </div>
+
+            <div className="flex items-center justify-center gap-2.5 my-0.5">
+              {!isGameOver && (
+                <motion.span
+                  className="inline-block leading-none select-none"
+                  style={{ fontSize: "clamp(1.75rem, 4.2vh, 2.5rem)", filter: "drop-shadow(0 0 12px rgba(245, 200, 66, 0.3))" }}
+                  initial={{ scale: 0.6, opacity: 0 }}
+                  animate={{ scale: 1, opacity: 1 }}
+                  transition={{ type: "spring", bounce: 0.5, delay: 0.15 }}
+                >
+                  {trophy}
+                </motion.span>
+              )}
+
+              <motion.div
+                className="font-mono font-black select-none leading-none tracking-tight flex items-baseline gap-1"
+                initial={{ scale: 0.7, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                transition={{ type: "spring", bounce: 0.4, delay: 0.25 }}
+              >
+                <span
+                  style={{
+                    fontSize: "clamp(2rem, 5.2vh, 3rem)",
+                    background: "linear-gradient(135deg, #fccd33, #ff7e5f)",
+                    WebkitBackgroundClip: "text",
+                    WebkitTextFillColor: "transparent",
+                  }}
+                >
+                  {gameState.score.toLocaleString("pt-BR")}
+                </span>
+                <span className="text-[10px] md:text-xs font-mono font-bold text-amber-400/70 uppercase">
+                  PTS
+                </span>
+              </motion.div>
+            </div>
+
+            <div className="text-[10px] md:text-xs text-slate-400 font-bold uppercase tracking-wider truncate max-w-md mx-auto">
               {gameState.player}
             </div>
-            
-            <motion.div
-              className="text-yellow-500 font-extrabold uppercase tracking-wide leading-tight"
-              style={{ fontSize: "clamp(0.9rem, 2.5vh, 1.25rem)" }}
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ delay: 0.6 }}
-            >
-              {title}
-            </motion.div>
+
+            {!isGameOver ? (
+              <div
+                className="text-yellow-400 font-black uppercase tracking-wide leading-tight mt-0.5 mb-2.5"
+                style={{ fontSize: "clamp(0.8rem, 2vh, 1.1rem)" }}
+              >
+                {title}
+              </div>
+            ) : (
+              <div
+                className="text-red-400 font-black uppercase tracking-wider leading-tight mt-0.5 mb-2.5"
+                style={{ fontSize: "clamp(0.8rem, 2vh, 1.1rem)" }}
+              >
+                {lang === "pt" ? "GESTÃO INVIÁVEL" : lang === "es" ? "GESTIÓN INVIABLE" : "UNVIABLE MANAGEMENT"}
+              </div>
+            )}
+
+            {/* Centered Ver Ranking Button inside Hero Score Card */}
+            <div className="pt-2 border-t border-white/10 flex justify-center">
+              <motion.button
+                whileHover={{ scale: 1.03 }}
+                whileTap={{ scale: 0.97 }}
+                onMouseEnter={playTick}
+                onClick={() => {
+                  playClick();
+                  onViewRanking();
+                }}
+                className="group inline-flex items-center justify-center gap-2 px-4 py-1.5 md:px-5 md:py-2 rounded-full bg-gradient-to-r from-amber-500/15 via-yellow-500/25 to-amber-500/15 hover:from-amber-500/30 hover:via-yellow-500/35 hover:to-amber-500/30 border border-amber-400/40 hover:border-amber-300 text-amber-300 hover:text-amber-100 text-[10px] sm:text-xs font-black uppercase tracking-widest shadow-[0_0_18px_rgba(245,158,11,0.2)] hover:shadow-[0_0_25px_rgba(245,158,11,0.45)] transition-all duration-200 cursor-pointer"
+              >
+                <Trophy className="w-3.5 h-3.5 text-amber-400 group-hover:scale-110 transition-transform" />
+                <span>{t(lang, "btn_view_rank")}</span>
+                <ChevronRight className="w-3.5 h-3.5 text-amber-400/80 group-hover:translate-x-0.5 transition-transform" />
+              </motion.button>
+            </div>
           </motion.div>
 
-          {/* Stats Cards Row */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-2 md:gap-3 w-full max-w-[720px] shrink-0 mb-3 md:mb-4">
+          {/* 2. Executive KPI Strip (4 Symmetric Columns on Mobile & Desktop) */}
+          <div className="grid grid-cols-4 gap-2 md:gap-3 w-full shrink-0">
             <motion.div
-              initial={{ y: 15, opacity: 0 }}
+              initial={{ y: 12, opacity: 0 }}
               animate={{ y: 0, opacity: 1 }}
-              transition={{ delay: 0.5 }}
-              className="bg-[#0a0f1e]/50 backdrop-blur-md border border-white/5 rounded-xl p-2 md:p-3 text-center flex flex-col justify-center items-center shadow-lg transition-transform hover:scale-[1.02]"
+              transition={{ delay: 0.35 }}
+              className={`bg-[#0a0f1e]/70 backdrop-blur-md border rounded-xl p-2 md:p-3 text-center flex flex-col justify-between items-center shadow-lg ${
+                zeroQuality ? "border-red-500/40" : "border-emerald-500/25"
+              }`}
             >
-              <div className="text-base md:text-xl mb-0.5">♿</div>
-              <div className="text-sm md:text-base lg:text-lg font-mono font-black text-emerald-400">
+              <div className="text-sm md:text-lg leading-none mb-1">♿</div>
+              <div className={`text-xs sm:text-sm md:text-base font-mono font-black leading-none ${zeroQuality ? "text-red-400" : "text-emerald-400"}`}>
                 {Math.round(gameState.qual)}%
               </div>
-              <div className="text-[9px] md:text-xs text-slate-400 font-bold tracking-wider uppercase">
+              <div className="text-[8px] sm:text-[9px] md:text-[11px] text-slate-400 font-bold tracking-wider uppercase truncate w-full mt-1">
                 {t(lang, "res_qual").split(" ")[0]}
               </div>
+              <div className="w-full h-1 bg-white/10 rounded-full overflow-hidden mt-1.5">
+                <div
+                  className={`h-full rounded-full ${zeroQuality ? "bg-red-500" : "bg-emerald-400"}`}
+                  style={{ width: `${Math.min(100, Math.max(0, gameState.qual))}%` }}
+                />
+              </div>
             </motion.div>
-            
+
             <motion.div
-              initial={{ y: 15, opacity: 0 }}
+              initial={{ y: 12, opacity: 0 }}
               animate={{ y: 0, opacity: 1 }}
-              transition={{ delay: 0.6 }}
-              className="bg-[#0a0f1e]/50 backdrop-blur-md border border-white/5 rounded-xl p-2 md:p-3 text-center flex flex-col justify-center items-center shadow-lg transition-transform hover:scale-[1.02]"
+              transition={{ delay: 0.42 }}
+              className={`bg-[#0a0f1e]/70 backdrop-blur-md border rounded-xl p-2 md:p-3 text-center flex flex-col justify-between items-center shadow-lg ${
+                zeroFiscal ? "border-red-500/40" : "border-blue-500/25"
+              }`}
             >
-              <div className="text-base md:text-xl mb-0.5">⚖️</div>
-              <div className="text-sm md:text-base lg:text-lg font-mono font-black text-blue-400">
+              <div className="text-sm md:text-lg leading-none mb-1">⚖️</div>
+              <div className={`text-xs sm:text-sm md:text-base font-mono font-black leading-none ${zeroFiscal ? "text-red-400" : "text-blue-400"}`}>
                 {Math.round(gameState.sust)}%
               </div>
-              <div className="text-[9px] md:text-xs text-slate-400 font-bold tracking-wider uppercase">
+              <div className="text-[8px] sm:text-[9px] md:text-[11px] text-slate-400 font-bold tracking-wider uppercase truncate w-full mt-1">
                 {t(lang, "res_sust").split(" ")[0]}
               </div>
+              <div className="w-full h-1 bg-white/10 rounded-full overflow-hidden mt-1.5">
+                <div
+                  className={`h-full rounded-full ${zeroFiscal ? "bg-red-500" : "bg-blue-400"}`}
+                  style={{ width: `${Math.min(100, Math.max(0, gameState.sust))}%` }}
+                />
+              </div>
             </motion.div>
-            
+
             <motion.div
-              initial={{ y: 15, opacity: 0 }}
+              initial={{ y: 12, opacity: 0 }}
               animate={{ y: 0, opacity: 1 }}
-              transition={{ delay: 0.7 }}
-              className="bg-[#0a0f1e]/50 backdrop-blur-md border border-white/5 rounded-xl p-2 md:p-3 text-center flex flex-col justify-center items-center shadow-lg transition-transform hover:scale-[1.02]"
+              transition={{ delay: 0.49 }}
+              className="bg-[#0a0f1e]/70 backdrop-blur-md border border-white/10 rounded-xl p-2 md:p-3 text-center flex flex-col justify-between items-center shadow-lg"
             >
-              <div className="text-base md:text-xl mb-0.5">✅</div>
-              <div className="text-sm md:text-base lg:text-lg font-mono font-black text-yellow-400">
+              <div className="text-sm md:text-lg leading-none mb-1">✅</div>
+              <div className="text-xs sm:text-sm md:text-base font-mono font-black text-yellow-400 leading-none">
                 {gameState.rights}
               </div>
-              <div className="text-[9px] md:text-xs text-slate-400 font-bold tracking-wider uppercase">
+              <div className="text-[8px] sm:text-[9px] md:text-[11px] text-slate-400 font-bold tracking-wider uppercase truncate w-full mt-1">
                 {t(lang, "res_acert")}
               </div>
+              <div className="w-full h-1 bg-yellow-500/20 rounded-full overflow-hidden mt-1.5">
+                <div className="h-full bg-yellow-400 rounded-full w-full" />
+              </div>
             </motion.div>
-            
+
             <motion.div
-              initial={{ y: 15, opacity: 0 }}
+              initial={{ y: 12, opacity: 0 }}
               animate={{ y: 0, opacity: 1 }}
-              transition={{ delay: 0.8 }}
-              className="bg-[#0a0f1e]/50 backdrop-blur-md border border-purple-500/20 rounded-xl p-2 md:p-3 text-center flex flex-col justify-center items-center shadow-lg transition-transform hover:scale-[1.02]"
+              transition={{ delay: 0.56 }}
+              className="bg-[#0a0f1e]/70 backdrop-blur-md border border-purple-500/25 rounded-xl p-2 md:p-3 text-center flex flex-col justify-between items-center shadow-lg"
             >
-              <div className="text-base md:text-xl mb-0.5">🔥</div>
-              <div className="text-sm md:text-base lg:text-lg font-mono font-black text-purple-400">
+              <div className="text-sm md:text-lg leading-none mb-1">🔥</div>
+              <div className="text-xs sm:text-sm md:text-base font-mono font-black text-purple-400 leading-none">
                 x{gameState.maxCombo}
               </div>
-              <div className="text-[9px] md:text-xs text-slate-400 font-bold tracking-wider uppercase">
+              <div className="text-[8px] sm:text-[9px] md:text-[11px] text-slate-400 font-bold tracking-wider uppercase truncate w-full mt-1">
                 {t(lang, "res_combo")}
+              </div>
+              <div className="w-full h-1 bg-purple-500/20 rounded-full overflow-hidden mt-1.5">
+                <div
+                  className="h-full bg-purple-400 rounded-full"
+                  style={{ width: `${Math.min(100, gameState.maxCombo * 20)}%` }}
+                />
               </div>
             </motion.div>
           </div>
 
-          {/* Achievements Header */}
-          <div className="w-full max-w-[720px] text-[10px] md:text-xs font-bold text-slate-400 mb-1 md:mb-1.5 tracking-wider uppercase text-left px-1">
-            {t(lang, "res_achiev")}
-          </div>
-
-          {/* Achievements Slider */}
-          <div className="w-full max-w-[720px] gap-2 mb-3 shrink min-h-0 relative hide-scrollbar overflow-x-auto overflow-y-hidden flex flex-row snap-x snap-mandatory pb-1">
-            {allAch.map((a, i) => {
-              const ok = earned.includes(a);
-              return (
-                <motion.div
-                  key={i}
-                  className={`flex items-center gap-2 px-2.5 py-1.5 rounded-lg border text-left shrink-0 w-[200px] md:w-[240px] snap-center transition-all ${
-                    ok 
-                      ? "bg-gradient-to-r from-yellow-500/10 to-[#0a0f1e]/60 border-yellow-500/20" 
-                      : "bg-[#0a0f1e]/40 border-white/5 opacity-40"
-                  }`}
-                  initial={{ x: -15, opacity: 0 }}
-                  animate={{ x: 0, opacity: 1 }}
-                  transition={{ delay: 0.8 + i * 0.08 }}
-                >
-                  <div className="text-lg md:text-xl shrink-0">{ok ? a.icon : "🔒"}</div>
-                  <div className="flex-1 min-w-0">
-                    <div className="text-[10px] md:text-xs font-bold text-yellow-500 truncate">{ok ? a.name : "???"}</div>
-                    <div className={`text-[9px] md:text-[10px] truncate ${ok ? "text-slate-400" : "text-slate-600"}`}>
-                      {ok ? a.desc : t(lang, "ach_lock")}
-                    </div>
-                  </div>
-                </motion.div>
-              );
-            })}
-          </div>
-
-          {/* Approval Notification Panel */}
+          {/* 3. Approval / Game Over Diagnostic Panel */}
           <motion.div
-            className="w-full max-w-[720px] text-center mb-3 md:mb-4 shrink-0"
+            className="w-full text-center shrink-0"
             initial={{ y: 10, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
-            transition={{ delay: 1.0 }}
+            transition={{ delay: 0.65 }}
           >
             {isApproved ? (
-              <div className="p-2.5 md:p-3.5 bg-emerald-950/20 border border-emerald-500/40 rounded-xl shadow-[0_0_15px_rgba(16,185,129,0.15)]">
-                <h3 className="text-emerald-400 font-extrabold uppercase tracking-wide text-[10px] md:text-xs lg:text-sm">
-                  {lang === "pt"
+              <div className="p-3 md:p-3.5 bg-emerald-950/25 border border-emerald-500/40 rounded-xl shadow-[0_0_15px_rgba(16,185,129,0.15)]">
+                <h3 className="text-emerald-400 font-extrabold uppercase tracking-wide text-xs md:text-sm">
+                  ✅ {lang === "pt"
                     ? "Contas Aprovadas! Sua gestão equilibrou inclusão e responsabilidade fiscal."
                     : lang === "es"
                     ? "¡Cuentas Aprobadas! Su gestión equilibró inclusión y responsabilidad fiscal."
@@ -297,15 +351,11 @@ export function ResultScreen({
                 </h3>
               </div>
             ) : (
-              <div className="p-2.5 md:p-3.5 bg-red-950/30 border-2 border-red-500/60 rounded-xl shadow-[0_0_20px_rgba(239,68,68,0.25)] text-left">
-                <h3 className="text-red-400 font-black uppercase tracking-wide text-xs md:text-sm mb-1 text-center">
-                  ⚠️ {zeroQuality || zeroFiscal || zeroBudget ? (
-                    lang === "pt" ? "GESTÃO INVIÁVEL (GAME OVER)" : lang === "es" ? "GESTIÓN INVIABLE (GAME OVER)" : "UNVIABLE MANAGEMENT (GAME OVER)"
-                  ) : (
-                    lang === "pt" ? "GESTÃO REPROVADA" : lang === "es" ? "GESTIÓN RECHAZADA" : "MANAGEMENT REJECTED"
-                  )}
+              <div className="p-3 md:p-3.5 bg-red-950/35 border border-red-500/60 rounded-xl shadow-[0_0_20px_rgba(239,68,68,0.2)] text-center">
+                <h3 className="text-red-400 font-black uppercase tracking-wider text-xs md:text-sm mb-1">
+                  ⚠️ {lang === "pt" ? "GESTÃO INVIÁVEL (GAME OVER)" : lang === "es" ? "GESTIÓN INVIABLE (GAME OVER)" : "UNVIABLE MANAGEMENT (GAME OVER)"}
                 </h3>
-                <p className="text-red-200 text-[11px] md:text-xs leading-relaxed text-center font-medium">
+                <p className="text-red-200/95 text-[11px] md:text-xs leading-snug font-medium">
                   {zeroQuality
                     ? (lang === "pt"
                         ? "A Qualidade da Inclusão chegou a 0% por negligência pedagógica e violação dos direitos humanos dos alunos."
@@ -318,92 +368,124 @@ export function ResultScreen({
                         : lang === "es"
                         ? "La Sostenibilidad Fiscal cayó al 0% por colapso financiero e uso indebido del FUNDEB."
                         : "Fiscal Sustainability dropped to 0% due to financial collapse and FUNDEB misuse.")
-                    : zeroBudget
-                    ? (lang === "pt"
-                        ? "O Orçamento foi totalmente zerado (0 QSD). A gestão não possui recursos para cumprir as obrigações legais mínimas da lei."
-                        : lang === "es"
-                        ? "El Presupuesto se agotó totalmente (0 QSD). La gestión no posee recursos para cumplir con las exigencias legales."
-                        : "Budget fully depleted (0 QSD). Management cannot meet basic legal requirements for inclusive education.")
-                    : failedQuality && failedFiscal
-                    ? (lang === "pt"
-                        ? "Gestão Reprovada: Intervenção do MP e Contas Rejeitadas pelo Tribunal de Contas."
-                        : lang === "es"
-                        ? "Gestión Rechazada: Intervención del MP y Cuentas Rechazadas por el Tribunal de Cuentas."
-                        : "Management Rejected: Prosecutor Intervention and Accounts Rejected by Court of Accounts.")
-                    : failedQuality
-                    ? (lang === "pt"
-                        ? "Intervenção do Ministério Público: Qualidade pedagógica abaixo do patamar legal exigido (60%)."
-                        : lang === "es"
-                        ? "Intervención del Ministerio Público: Calidad pedagógica insuficiente (menos del 60%)."
-                        : "Prosecutor's Office Intervention: Insufficient pedagogical quality (below 60%).")
                     : (lang === "pt"
-                        ? "Contas Rejeitadas pelo TCE: Irresponsabilidade fiscal detectada (menos de 40%)."
+                        ? "O Orçamento foi totalmente zerado (R$ 0,00). A gestão não possui recursos para cumprir as obrigações legais mínimas da lei."
                         : lang === "es"
-                        ? "Cuentas Rechazadas por el TCE: Irresponsabilidad fiscal detectada (menos del 40%)."
-                        : "Accounts Rejected by Court of Accounts: Fiscal irresponsibility detected (below 40%).")}
+                        ? "El Presupuesto se agotó totalmente (R$ 0,00). La gestión no posee recursos para cumplir con las exigencias legales."
+                        : "Budget fully depleted (R$ 0,00). Management cannot meet basic legal requirements for inclusive education.")}
                 </p>
               </div>
             )}
           </motion.div>
 
-          {/* Action Buttons Row */}
+          {/* 4. Achievements Section (Responsive Grid - Zero Horizontal Scroll) */}
+          <div className="w-full bg-[#0a0f1e]/50 border border-white/5 rounded-2xl p-2.5 md:p-3.5 shrink-0">
+            <div className="flex items-center justify-between gap-2 mb-2 px-0.5">
+              <div className="flex items-center gap-1.5 text-[10px] md:text-xs font-extrabold text-slate-300 tracking-wider uppercase">
+                <span className="text-yellow-400">🏅</span>
+                <span>{t(lang, "res_achiev")}</span>
+              </div>
+              <span className="text-[9px] md:text-[10px] font-mono font-bold text-yellow-400 bg-yellow-500/10 border border-yellow-500/25 px-2 py-0.5 rounded-full">
+                {earned.length}/{allAch.length} {lang === "pt" ? "DESBLOQUEADAS" : lang === "es" ? "DESBLOQUEADAS" : "UNLOCKED"}
+              </span>
+            </div>
+
+            <div className="w-full grid grid-cols-2 sm:grid-cols-3 gap-1.5 md:gap-2">
+              {sortedAch.map((a, i) => {
+                const ok = earned.includes(a);
+                return (
+                  <motion.div
+                    key={a.name + i}
+                    className={`flex items-center gap-2 px-2.5 py-1.5 md:px-3 md:py-2 rounded-xl border text-left min-w-0 transition-all ${
+                      ok 
+                        ? "bg-gradient-to-r from-yellow-500/15 to-[#0d152a]/80 border-yellow-500/35 shadow-[0_0_12px_rgba(234,179,8,0.1)]" 
+                        : "bg-[#080c18]/60 border-white/5 opacity-45"
+                    }`}
+                    initial={{ scale: 0.95, opacity: 0 }}
+                    animate={{ scale: 1, opacity: 1 }}
+                    transition={{ delay: 0.65 + i * 0.05 }}
+                  >
+                    <div className="text-base md:text-lg shrink-0 leading-none">{ok ? a.icon : "🔒"}</div>
+                    <div className="flex-1 min-w-0">
+                      <div className={`text-[10px] md:text-xs font-bold leading-tight truncate ${ok ? "text-yellow-400" : "text-slate-500"}`}>
+                        {ok ? a.name : "???"}
+                      </div>
+                      <div className={`text-[8.5px] md:text-[10px] leading-tight truncate mt-0.5 ${ok ? "text-slate-300" : "text-slate-600"}`}>
+                        {ok ? a.desc : t(lang, "ach_lock")}
+                      </div>
+                    </div>
+                  </motion.div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* 5. Primary Pulsing Action Button */}
           <motion.div
-            className="flex flex-row gap-2.5 w-full max-w-[720px] justify-center mt-auto pt-2 pb-6 md:pb-4 shrink-0"
+            className="flex w-full justify-center mt-auto pt-1 pb-2 md:pb-4 shrink-0"
             initial={{ y: 15, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
-            transition={{ delay: 1.1 }}
+            transition={{ delay: 0.9 }}
           >
-            <button
-              className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2.5 md:px-5 md:py-3 rounded-xl bg-slate-900/60 hover:bg-slate-800/80 border border-slate-700/50 hover:border-slate-500/50 text-slate-300 hover:text-white text-[10px] md:text-xs font-black uppercase tracking-wider transition-all duration-200 shadow-md active:scale-95 cursor-pointer"
-              onMouseEnter={playTick}
-              onClick={() => {
-                playClick();
-                onViewRanking();
-              }}
-            >
-              <Trophy className="w-3.5 h-3.5" /> {t(lang, "btn_view_rank").toUpperCase()}
-            </button>
-            
             {isApproved ? (
-              <button
-                className="flex-[1.2] flex items-center justify-center gap-1.5 px-3 py-2.5 md:px-6 md:py-3 rounded-xl bg-cyan-600/20 hover:bg-cyan-600/35 border-2 border-cyan-500 text-cyan-400 hover:text-cyan-200 text-[10px] md:text-xs font-black uppercase tracking-wider hover:shadow-[0_0_20px_rgba(34,211,238,0.35)] transition-all duration-200 active:scale-95 cursor-pointer"
+              <motion.button
+                animate={{
+                  scale: [1, 1.025, 1],
+                  boxShadow: [
+                    "0 0 20px rgba(34,211,238,0.35)",
+                    "0 0 38px rgba(34,211,238,0.75)",
+                    "0 0 20px rgba(34,211,238,0.35)",
+                  ],
+                }}
+                transition={{ duration: 1.5, repeat: Infinity, ease: "easeInOut" }}
+                className="w-full flex items-center justify-center gap-2.5 px-6 py-3.5 md:px-8 md:py-4 rounded-2xl bg-gradient-to-r from-cyan-400 via-blue-500 to-indigo-500 text-slate-950 text-sm sm:text-base font-black uppercase tracking-widest border border-cyan-300/50 transition-all duration-200 active:scale-95 cursor-pointer"
                 onMouseEnter={playTick}
                 onClick={() => {
                   playClick();
                   if (gameState.ph + 1 >= getScenarios(lang).length) {
-                    onViewRanking(); // Show ranking or final screen if game is completely over
+                    onViewRanking();
                   } else {
                     onAdvance();
                   }
                 }}
               >
                 {gameState.ph + 1 >= getScenarios(lang).length 
-                  ? (lang === "pt" ? "[ CONCLUIR ]" : lang === "es" ? "[ CONCLUIR ]" : "[ COMPLETE ]")
+                  ? (lang === "pt" ? "CONCLUIR JORNADA" : lang === "es" ? "CONCLUIR JORNADA" : "COMPLETE JOURNEY")
                   : (lang === "pt" 
-                      ? `[ AVANÇAR FASE ${gameState.ph + 2} ]` 
+                      ? `AVANÇAR PARA FASE ${gameState.ph + 2}` 
                       : lang === "es" 
-                      ? `[ AVANZAR FASE ${gameState.ph + 2} ]` 
-                      : `[ NEXT PHASE ${gameState.ph + 2} ]`
+                      ? `AVANZAR A FASE ${gameState.ph + 2}` 
+                      : `NEXT PHASE ${gameState.ph + 2}`
                     )
                 }
-              </button>
+              </motion.button>
             ) : (
-              <button
-                className="flex-[1.2] flex items-center justify-center gap-1.5 px-3 py-2.5 md:px-6 md:py-3 rounded-xl bg-red-950/30 hover:bg-red-900/40 border-2 border-red-500 text-red-400 hover:text-red-200 text-[10px] md:text-xs font-black uppercase tracking-wider hover:shadow-[0_0_20px_rgba(239,68,68,0.35)] transition-all duration-200 active:scale-95 cursor-pointer"
+              <motion.button
+                animate={{
+                  scale: [1, 1.025, 1],
+                  boxShadow: [
+                    "0 0 20px rgba(239,68,68,0.45)",
+                    "0 0 40px rgba(249,115,22,0.85)",
+                    "0 0 20px rgba(239,68,68,0.45)",
+                  ],
+                }}
+                transition={{ duration: 1.4, repeat: Infinity, ease: "easeInOut" }}
+                className="w-full flex items-center justify-center gap-2.5 px-6 py-3.5 md:px-8 md:py-4 rounded-2xl bg-gradient-to-r from-red-600 via-rose-500 to-orange-500 hover:from-red-500 hover:to-orange-400 border-2 border-red-300/60 text-white text-sm sm:text-base font-black uppercase tracking-widest transition-all duration-200 active:scale-95 cursor-pointer"
                 onMouseEnter={playTick}
                 onClick={() => {
                   playClick();
                   onRetry();
                 }}
               >
-                <RefreshCw className="w-3.5 h-3.5 animate-spin-slow" /> {
-                  lang === "pt"
-                    ? `[ REFAZER FASE ${gameState.ph + 1} ]`
+                <RefreshCw className="w-5 h-5 animate-spin" style={{ animationDuration: "3s" }} />
+                <span>
+                  {lang === "pt"
+                    ? `REFAZER FASE ${gameState.ph + 1}`
                     : lang === "es"
-                    ? `[ REHACER FASE ${gameState.ph + 1} ]`
-                    : `[ RETRY PHASE ${gameState.ph + 1} ]`
-                }
-              </button>
+                    ? `REHACER FASE ${gameState.ph + 1}`
+                    : `RETRY PHASE ${gameState.ph + 1}`}
+                </span>
+              </motion.button>
             )}
           </motion.div>
         </div>

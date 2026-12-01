@@ -72,17 +72,14 @@ export function GameScreen({
       // Show Imprevisto at the start of Phase 1 or later
       const imprevistosMap = {
         pt: [
-          { title: "Corte de Repasse do FUNDEB", desc: "Uma determinação federal ajustou os coeficientes deste ano. Você perdeu parte do orçamento.", cost: 30 },
           { title: "Ação Judicial", desc: "Família ganha liminar exigindo Tecnologia Assistiva imediata para um aluno.", cost: 20 },
           { title: "Pressão Política", desc: "Vereadores exigem reforma em escola modelo, consumindo recursos livres.", cost: 25 }
         ],
         en: [
-          { title: "FUNDEB Transfer Cut", desc: "A federal determination adjusted this year's coefficients. You lost part of the budget.", cost: 30 },
           { title: "Lawsuit", desc: "A family wins an injunction demanding immediate Assistive Technology for a student.", cost: 20 },
           { title: "Political Pressure", desc: "Council members demand a model school renovation, consuming free resources.", cost: 25 }
         ],
         es: [
-          { title: "Corte de Transferencia FUNDEB", desc: "Una determinación federal ajustó los coeficientes de este año. Perdiste parte del presupuesto.", cost: 30 },
           { title: "Acción Judicial", desc: "Una familia gana medida cautelar exigiendo Tecnología Asistiva inmediata para un estudiante.", cost: 20 },
           { title: "Presión Política", desc: "Concejales exigen reforma en escuela modelo, consumiendo recursos libres.", cost: 25 }
         ]
@@ -238,17 +235,18 @@ export function GameScreen({
     const newSust = Math.max(0, Math.min(100, gameState.sust + opt.sust));
     const newBudget = Math.max(0, gameState.budget - budgetCost);
 
-    // Condições de Derrota (Gestão Inviável)
+    const scenarioId = currentScenario.id || `M${ph + 1}F1C${sc + 1}`;
+    const decisionId = `${scenarioId}_${String.fromCharCode(65 + idx)}`;
+    const updatedHistory = [...(gameState.decisionHistory || []), decisionId];
+
+    // Condições de Derrota imediata durante a fase (Qualidade ou Fiscal em zero)
     let currentDefeat: "qual" | "sust" | "budget" | null = null;
     if (newQual <= 0) currentDefeat = "qual";
     else if (newSust <= 0) currentDefeat = "sust";
-    else if (newBudget <= 0) currentDefeat = "budget";
 
     if (currentDefeat) {
       setDefeatReason(currentDefeat);
     }
-
-    const decisionId = `M${ph + 1}F1C${sc + 1}_${String.fromCharCode(65 + idx)}`;
 
     setGameState((prev) => ({
       ...prev,
@@ -261,7 +259,7 @@ export function GameScreen({
       maxCombo: newMax,
       rights: newRights,
       fast: newFast,
-      decisionHistory: [...(prev.decisionHistory || []), decisionId],
+      decisionHistory: updatedHistory,
     }));
   };
 
@@ -343,7 +341,7 @@ export function GameScreen({
                 <span className="text-red-300 font-bold text-sm">
                   {lang === "pt" ? "Impacto Imediato:" : lang === "es" ? "Impacto Inmediato:" : "Immediate Impact:"}
                 </span>
-                <span className="text-red-400 font-black">- {showImprevisto.cost}k QSD</span>
+                <span className="text-red-400 font-black">- R$ {(showImprevisto.cost * 1000).toLocaleString("pt-BR")},00</span>
               </div>
 
               <button
@@ -397,23 +395,23 @@ export function GameScreen({
       {/* HUD & Progress Lines Fixo */}
       <div className="sticky top-0 z-40 w-full flex flex-col bg-slate-950/80 backdrop-blur-2xl border-b border-white/10 shadow-[0_8px_32px_rgba(0,0,0,0.4)]">
         {/* HUD Consolidado */}
-        <nav className="w-full px-4 md:px-6 py-2.5 sm:py-3 flex items-center justify-between gap-2">
+        <nav className="w-full px-2.5 sm:px-4 md:px-6 py-2 sm:py-3 flex items-center justify-between gap-1.5 sm:gap-3">
           {/* Left Side: Phase Pill */}
-          <div className="flex-1 min-w-0 flex items-center gap-1.5 sm:gap-3">
+          <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0 shrink-0 lg:shrink lg:flex-1">
             <div className="bg-cyan-500/10 border border-cyan-500/20 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full shrink-0 flex items-center justify-center">
               <span className="text-cyan-400 text-[10px] sm:text-xs font-mono font-bold uppercase tracking-wider whitespace-nowrap">
                 {t(lang, "hud_phase")} {ph + 1}
               </span>
             </div>
-            <span className="text-white/20 text-xs shrink-0 hidden sm:inline">|</span>
-            <span className="text-white/80 text-xs sm:text-sm uppercase tracking-wide truncate font-semibold hidden sm:inline max-w-[120px] md:max-w-[180px] lg:max-w-none">
+            <span className="text-white/20 text-xs shrink-0 hidden lg:inline">|</span>
+            <span className="text-white/80 text-xs sm:text-sm uppercase tracking-wide truncate font-semibold hidden lg:inline min-w-0">
               {currentPhase?.name || `Módulo ${ph + 1}`}
             </span>
           </div>
 
           {/* Minimalist Timer with viewBox Scaling */}
-          <div className="flex-none flex items-center justify-center relative mx-1 sm:mx-3">
-            <svg viewBox="0 0 44 44" className="w-10 h-10 sm:w-11 sm:h-11 rotate-[-90deg]">
+          <div className="flex-none shrink-0 flex items-center justify-center relative mx-0.5 sm:mx-2">
+            <svg viewBox="0 0 44 44" className="w-9 h-9 sm:w-11 sm:h-11 rotate-[-90deg]">
               <circle
                 cx="22"
                 cy="22"
@@ -436,78 +434,14 @@ export function GameScreen({
               />
             </svg>
             <span
-              className={`absolute font-mono font-bold text-xs sm:text-sm ${timerPulse}`}
+              className={`absolute font-mono font-bold text-[11px] sm:text-sm ${timerPulse}`}
               style={{ color: timerColor }}
             >
               {timerSec}
             </span>
           </div>
 
-          {/* Info Icons / Stats with Beautiful Glassmorphism Capsules */}
-          <div className="flex-1 flex justify-end gap-1.5 sm:gap-3 items-center text-xs sm:text-sm font-bold font-mono min-w-0">
-            {/* Budget Pill */}
-            <button
-              onClick={() => {
-                playClick();
-                setStatModal({ isOpen: true, type: "budget" });
-              }}
-              className="flex items-center gap-1 bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 px-2 py-1 rounded-full shadow-[0_2px_10px_rgba(16,185,129,0.1)] hover:bg-emerald-500/25 hover:border-emerald-500/40 hover:scale-105 active:scale-95 transition-all shrink-0 cursor-pointer"
-              title={`${t(lang, "hud_budget")} - ${lang === "pt" ? "Clique para detalhes" : lang === "es" ? "Haz clic para detalles" : "Click for details"}`}
-            >
-              <span className="text-xs sm:text-sm">💰</span>
-              <span className="font-semibold tracking-tight text-[11px] sm:text-xs md:text-sm">R$ {(gameState.budget * 1000).toLocaleString("pt-BR")},00</span>
-            </button>
-
-            {/* Score Pill */}
-            <button
-              onClick={() => {
-                playClick();
-                setStatModal({ isOpen: true, type: "score" });
-              }}
-              className="flex items-center gap-1 bg-yellow-500/10 border border-yellow-500/20 text-yellow-400 px-2 py-1 rounded-full shadow-[0_2px_10px_rgba(234,179,8,0.1)] hover:bg-yellow-500/25 hover:border-yellow-500/40 hover:scale-105 active:scale-95 transition-all shrink-0 relative cursor-pointer"
-              title={`${t(lang, "hud_score")} - ${lang === "pt" ? "Clique para detalhes" : lang === "es" ? "Haz clic para detalles" : "Click for details"}`}
-            >
-              <span className="text-xs sm:text-sm">⭐</span>
-              <span className="font-semibold tracking-tight text-[11px] sm:text-xs md:text-sm relative">
-                {gameState.score}
-                <AnimatePresence>
-                  {animatingXp && (
-                    <motion.span
-                      key="animating-xp-span"
-                      initial={{ opacity: 1, y: 0, scale: 1 }}
-                      animate={{ opacity: 0, y: -20, scale: 1.2 }}
-                      exit={{ opacity: 0 }}
-                      transition={{ duration: 1 }}
-                      className="absolute left-full ml-1 text-yellow-300 pointer-events-none drop-shadow-[0_0_5px_#fde047] font-bold"
-                    >
-                      +{lastGained}
-                    </motion.span>
-                  )}
-                </AnimatePresence>
-              </span>
-            </button>
-
-            {/* Combo Pill */}
-            <button
-              onClick={() => {
-                playClick();
-                setStatModal({ isOpen: true, type: "combo" });
-              }}
-              className={`flex items-center gap-1 border px-2 py-1 rounded-full transition-all shrink-0 cursor-pointer hover:scale-105 active:scale-95 ${
-                gameState.combo >= 5
-                  ? "bg-gradient-to-r from-orange-500/20 to-red-500/20 border-orange-500/50 hover:border-orange-400 text-orange-300 shadow-[0_0_12px_rgba(249,115,22,0.3)] animate-pulse"
-                  : gameState.combo >= 2
-                  ? "bg-orange-500/10 border-orange-500/30 hover:bg-orange-500/20 hover:border-orange-500/50 text-orange-400 shadow-[0_2px_10px_rgba(249,115,22,0.15)]"
-                  : "bg-white/5 border-white/10 text-white/40 hover:bg-white/10 hover:text-white/80"
-              }`}
-              title={`${t(lang, "hud_combo")}: ${gameState.combo > 0 ? `x${gameState.combo}` : "0"} - ${lang === "pt" ? "Clique para detalhes" : lang === "es" ? "Haz clic para detalles" : "Click for details"}`}
-            >
-              <span className="text-xs sm:text-sm">🔥</span>
-              <span className="font-bold tracking-tight text-[11px] sm:text-xs md:text-sm">
-                {gameState.combo >= 5 ? `x${gameState.combo} MAX` : gameState.combo >= 1 ? `x${gameState.combo}` : "-"}
-              </span>
-            </button>
-          </div>
+          <div className="hidden lg:flex lg:flex-1" />
         </nav>
 
         {/* Thin Quality/Fiscal Lines */}
@@ -632,10 +566,10 @@ export function GameScreen({
                         whileTap={!answered ? { scale: 0.98 } : {}}
                         className={`w-full text-left p-3.5 sm:p-5 transition-colors rounded-xl sm:rounded-2xl flex items-start gap-3 sm:gap-4 ${boxClass} ${glowClass} ${subtleHintClass} ${!answered ? "cursor-pointer" : "cursor-default"}`}
                       >
-                        <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-white/10 flex items-center justify-center font-bold font-mono text-xs sm:text-sm shrink-0 border border-white/10">
+                        <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-white/20 text-white flex items-center justify-center font-bold font-mono text-xs sm:text-sm shrink-0 border border-white/30">
                           {opt.l}
                         </div>
-                        <div className="flex-1 mt-0.5 text-white/90 text-xs sm:text-sm md:text-base font-medium leading-snug">
+                        <div className="flex-1 mt-0.5 text-white text-xs sm:text-sm md:text-base font-semibold leading-snug">
                           {opt.txt}
                         </div>
                       </motion.button>
