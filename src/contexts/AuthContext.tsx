@@ -199,21 +199,27 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const signInLocal = (localProfileObj: UserProfile, email: string) => {
-    if (
-      !localProfileObj?.id ||
-      localProfileObj.id.startsWith("guest_") ||
-      localProfileObj.id === "local_guest"
-    ) {
+    if (!localProfileObj?.id) {
       return;
     }
-    localStorage.setItem(
-      "local_profile_active",
-      JSON.stringify({ ...localProfileObj, email })
-    );
+    const isGuestProfile =
+      localProfileObj.id.startsWith("guest_") ||
+      localProfileObj.id === "local_guest";
+
+    if (!isGuestProfile) {
+      localStorage.setItem(
+        "local_profile_active",
+        JSON.stringify({ ...localProfileObj, email })
+      );
+    }
     setProfile(localProfileObj);
     setUser({
       id: localProfileObj.id,
-      email: email || "gestor@serra.es.gov.br",
+      email:
+        email ||
+        (isGuestProfile
+          ? `${localProfileObj.id}@jogo.invalid`
+          : "gestor@serra.es.gov.br"),
       app_metadata: {},
       user_metadata: { nome: localProfileObj.nome, municipio: localProfileObj.municipio },
       aud: "authenticated",
@@ -335,7 +341,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     });
 
     return () => subscription.unsubscribe();
-  }, [user?.id]);
+  }, []);
 
   return (
     <AuthContext.Provider value={{ user, profile, session, isLoading, isGuest, refreshProfile, updateProfile, signOut, signInLocal, setProfile }}>

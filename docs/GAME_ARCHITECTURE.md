@@ -68,7 +68,7 @@ O código-fonte (principalmente `GameScreen.tsx`) já abriga várias "regras inv
 
 ### 1. Cenários Imprevistos
 Eventos aleatórios ou roteirizados disparam no início de um módulo. Implementado via `useEffect`:
-- **Regra**: Se `timerSec` está cheio e o módulo for > 0, o sistema exibe um Modal de Overaly Crítico ("Corte de FUNDEB", "Liminar").
+- **Regra**: Se `timerSec` está cheio e o módulo for > 0, o sistema exibe um Modal de Overlay Crítico ("Ação Judicial", "Pressão Política").
 - **Mecânica**: O jogador é forçado a clicar em "Assumir Consequência", resultando na redução instantânea de caixa (QSD) antes mesmo de ler a carta atual.
 
 ### 2. Efeito Cascata (Lógica Eliasiana / Penalidade Fiscal)

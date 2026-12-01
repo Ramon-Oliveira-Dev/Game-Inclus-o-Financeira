@@ -25,6 +25,7 @@ import {
   UserCheck,
   UserPlus,
   Globe,
+  Play,
 } from "lucide-react";
 
 const getTitle = (lang: Language) => {
@@ -776,6 +777,52 @@ export function AuthScreen({ onLogin, lang, setLang, onOpenAdmin }: AuthScreenPr
     }
   };
 
+  const handleGuestLogin = (customName?: string, customSchool?: string) => {
+    const timestamp = Date.now();
+    const guestId = `guest_${timestamp}`;
+    const guestEmail = `guest_${timestamp}@jogo.invalid`;
+    const resolvedName =
+      (customName ?? name).trim() ||
+      (lang === "pt"
+        ? "Gestor Convidado"
+        : lang === "es"
+          ? "Gestor Invitado"
+          : "Guest Manager");
+    const resolvedSchool =
+      (customSchool ?? city).trim() ||
+      (lang === "pt"
+        ? "Acesso Convidado"
+        : lang === "es"
+          ? "Acceso Invitado"
+          : "Guest Access");
+
+    try {
+      localStorage.removeItem("guest_session");
+      localStorage.removeItem("game_state_data_guest");
+      localStorage.removeItem("game_state_data");
+      localStorage.removeItem(`game_state_data_${guestId}`);
+      localStorage.removeItem(`rs_track_progress_${guestId}`);
+    } catch (e) {}
+
+    const guestProfileObj = {
+      id: guestId,
+      nome: resolvedName,
+      municipio: resolvedSchool,
+      score_acumulado: 0,
+      avatar_url: (customSchool ?? city).trim()
+        ? getAvatarForSchool((customSchool ?? city).trim())
+        : null,
+    };
+
+    signInLocal(guestProfileObj, guestEmail);
+    onLogin({
+      name: resolvedName,
+      city: resolvedSchool,
+      email: guestEmail,
+      isGuest: true,
+    });
+  };
+
   // Filtragem inteligente de escolas de Serra ES (exclui escolas já com posse tomada por padrão)
   const availableSchools = ES_SERRA_SCHOOLS.filter((school) => {
     if (showAllSchools) return true;
@@ -1159,9 +1206,28 @@ export function AuthScreen({ onLogin, lang, setLang, onOpenAdmin }: AuthScreenPr
                     <motion.div
                       initial={{ opacity: 0, y: -6 }}
                       animate={{ opacity: 1, y: 0 }}
-                      className="text-red-400 text-[11px] sm:text-[12px] p-2.5 rounded-xl bg-red-500/10 border border-red-500/30 text-center backdrop-blur-md font-medium shadow-lg"
+                      className="text-red-400 text-[11px] sm:text-[12px] p-2.5 rounded-xl bg-red-500/10 border border-red-500/30 text-center backdrop-blur-md font-medium shadow-lg space-y-2"
                     >
                       <div>{errorMsg}</div>
+                      {authMode === "login" && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            playClick();
+                            handleGuestLogin(name.trim(), city);
+                          }}
+                          className="w-full py-1.5 px-3 rounded-lg bg-white/10 hover:bg-white/15 border border-white/20 text-white text-[11px] font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5"
+                        >
+                          <UserCheck className="w-3.5 h-3.5 text-cyan-300 shrink-0" />
+                          <span className="truncate">
+                            {lang === "pt"
+                              ? `Entrar como "${name.trim() || "Convidado"}" (Não Cadastrado)`
+                              : lang === "es"
+                                ? `Entrar como "${name.trim() || "Invitado"}" (No Registrado)`
+                                : `Enter as "${name.trim() || "Guest"}" (Non-Registered)`}
+                          </span>
+                        </button>
+                      )}
                     </motion.div>
                   )}
 
@@ -1225,6 +1291,34 @@ export function AuthScreen({ onLogin, lang, setLang, onOpenAdmin }: AuthScreenPr
                     )}
                   </motion.button>
                 </form>
+
+                {/* Acesso como Convidado (Gestor Não Cadastrado) */}
+                <div className="mt-2.5 pt-2.5 border-t border-white/10 shrink-0">
+                  <button
+                    type="button"
+                    disabled={isLoading}
+                    onClick={() => {
+                      playClick();
+                      handleGuestLogin(name.trim(), city);
+                    }}
+                    className="w-full py-2.5 px-4 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/15 hover:border-cyan-400/40 text-white/80 hover:text-cyan-200 text-[11px] sm:text-xs font-bold tracking-wide transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                  >
+                    <Play className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+                    <span className="truncate">
+                      {name.trim()
+                        ? lang === "pt"
+                          ? `Acessar como "${name.trim()}" (Não Cadastrado)`
+                          : lang === "es"
+                            ? `Acceder como "${name.trim()}" (No Registrado)`
+                            : `Access as "${name.trim()}" (Non-Registered)`
+                        : lang === "pt"
+                          ? "Acessar como Gestor Não Cadastrado"
+                          : lang === "es"
+                            ? "Acceder como Gestor No Registrado"
+                            : "Access as Non-Registered Manager"}
+                    </span>
+                  </button>
+                </div>
               </div>
           </motion.div>
         </div>

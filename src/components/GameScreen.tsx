@@ -1,24 +1,19 @@
 import React, { useEffect, useState, useRef } from "react";
-import { Clock, ArrowRight, Trophy, Menu } from "lucide-react";
+import { Clock, ArrowRight } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { GameState, Achievement } from "../types";
-import { StatInfoModal, StatModalType } from "./StatInfoModal";
 import { getPhases, getScenarios, getAllAch } from "../data";
 import {
   sndGood,
   sndBad,
   sndMid,
-  sndNext,
   sndCombo,
-  toggleSnd,
   sndOn,
   sndTimerTick,
   sndTimeOutAlarm,
 } from "../lib/audio";
 import { useSound } from "../hooks/useSound";
 import { t } from "../locales";
-import { useAuth } from "../contexts/AuthContext";
-import { syncProgressToSupabase } from "../lib/syncService";
 
 interface GameScreenProps {
   gameState: GameState;
@@ -41,8 +36,6 @@ export function GameScreen({
   const currentPhase = getPhases(lang)[ph];
   const currentScenario = getScenarios(lang)[ph][sc];
   const [chosenOption, setChosenOption] = useState<number | null>(null);
-  const [animatingXp, setAnimatingXp] = useState(false);
-  const [lastGained, setLastGained] = useState(0);
   const [isHoveringOptions, setIsHoveringOptions] = useState(false);
   const [lastSpeedBonus, setLastSpeedBonus] = useState(0);
   const [defeatReason, setDefeatReason] = useState<"qual" | "sust" | "budget" | null>(null);
@@ -50,12 +43,10 @@ export function GameScreen({
     useState<Achievement | null>(null);
   const [showImprevisto, setShowImprevisto] = useState<{ title: string; desc: string; cost: number } | null>(null);
   const [animateCard, setAnimateCard] = useState(false);
-  const [statModal, setStatModal] = useState<{ isOpen: boolean; type: StatModalType }>({ isOpen: false, type: "budget" });
 
   const timerRef = useRef<NodeJS.Timeout | null>(null);
 
   const { playSwoosh, playTick, playClick } = useSound();
-  const { profile } = useAuth();
 
   const defaultTimer = diff === "facil" ? 120 : diff === "dificil" ? 60 : 90;
 
@@ -101,7 +92,6 @@ export function GameScreen({
     if (isHoveringOptions) return; // Pause timer on hover
     if (isMenuOpen) return; // Pause timer when drawer is open
     if (showImprevisto) return; // Pause timer on Imprevisto
-    if (statModal.isOpen) return; // Pause timer when info modal is open
 
     timerRef.current = setInterval(() => {
       setGameState((prev) => {
@@ -218,10 +208,7 @@ export function GameScreen({
         ? gameState.fast + 1
         : gameState.fast;
 
-    setLastGained(totalPts);
     setLastSpeedBonus(speedBonus);
-    setAnimatingXp(true);
-    setTimeout(() => setAnimatingXp(false), 2500);
 
     let budgetCost = 0;
     // Lógica Eliasiana: Sustentabilidade Fiscal em vermelho cobra 50% mais orçamento se a opção tiver custo fiscal (opt.sust < 0)
@@ -299,13 +286,6 @@ export function GameScreen({
   };
   const timerColor = getTimerColor(timerSec);
   const timerPulse = timerSec <= 5 ? "animate-pulse" : "";
-  const bgHue =
-    gameState.qual < 30
-      ? "bg-red-600/10"
-      : gameState.budget < 100
-        ? "bg-yellow-600/10"
-        : "bg-blue-600/20";
-  const bgHue2 = gameState.sust < 30 ? "bg-red-500/10" : "bg-teal-500/10";
 
   return (
     <div className="flex-1 w-full flex flex-col relative font-sans text-white">
@@ -709,13 +689,6 @@ export function GameScreen({
         )}
       </AnimatePresence>
 
-      <StatInfoModal
-        isOpen={statModal.isOpen}
-        onClose={() => setStatModal((prev) => ({ ...prev, isOpen: false }))}
-        type={statModal.type}
-        gameState={gameState}
-        lang={lang}
-      />
     </div>
   );
 }

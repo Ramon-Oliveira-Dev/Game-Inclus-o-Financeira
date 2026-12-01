@@ -356,45 +356,92 @@ export function Layout({ currentTab, onTabChange, children, lang, setLang, gameS
       <div className="flex-1 flex flex-col relative w-full h-[100dvh] overflow-hidden">
         
         {/* Glassmorphism Header for Mobile */}
-        <header className="md:hidden sticky top-0 z-[100] h-[68px] flex items-center justify-between p-3.5 px-6 bg-gradient-to-r from-blue-950/40 via-[#0b0f19]/50 to-indigo-950/40 backdrop-blur-xl border-b border-white/10 shadow-[0_4px_30px_rgba(0,0,0,0.3)] shrink-0 w-full">
-          {/* Left Side: Hamburguer & Title */}
-          <div className="flex items-center gap-3">
-            <button
-              onClick={() => { playClick(); document.dispatchEvent(new CustomEvent('open-settings')); }}
-              onMouseEnter={playTick}
-              className="p-2 bg-gradient-to-tr from-white/5 to-white/10 hover:from-blue-500/10 hover:to-indigo-500/15 border border-white/10 hover:border-blue-500/30 rounded-xl text-white/80 hover:text-[#4facfe] transition-all cursor-pointer shadow-[0_4px_15px_rgba(0,0,0,0.1)] active:scale-95 flex items-center justify-center"
-              title={t(lang, "settings")}
-            >
-              <Menu className="w-4 h-4" />
-            </button>
+        <header className="md:hidden sticky top-0 z-[100] flex flex-col bg-gradient-to-r from-blue-950/40 via-[#0b0f19]/50 to-indigo-950/40 backdrop-blur-xl border-b border-white/10 shadow-[0_4px_30px_rgba(0,0,0,0.3)] shrink-0 w-full">
+          {/* Top Row: Hamburguer & Profile */}
+          <div className="h-[52px] flex items-center justify-between px-4 sm:px-6 w-full">
+            {/* Left Side: Hamburguer & Title */}
+            <div className="flex items-center gap-3">
+              <button
+                onClick={() => { playClick(); document.dispatchEvent(new CustomEvent('open-settings')); }}
+                onMouseEnter={playTick}
+                className="p-2 bg-gradient-to-tr from-white/5 to-white/10 hover:from-blue-500/10 hover:to-indigo-500/15 border border-white/10 hover:border-blue-500/30 rounded-xl text-white/80 hover:text-[#4facfe] transition-all cursor-pointer shadow-[0_4px_15px_rgba(0,0,0,0.1)] active:scale-95 flex items-center justify-center"
+                title={t(lang, "settings")}
+              >
+                <Menu className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Right Side: Profile */}
+            <div className="flex items-center gap-2">
+              {profile && (
+                <button
+                  onClick={() => handleTabClick("profile")}
+                  onMouseEnter={playTick}
+                  className="flex items-center gap-2 px-2.5 py-1 sm:p-1.5 sm:pl-3 sm:pr-2.5 rounded-xl sm:rounded-2xl bg-gradient-to-r from-white/10 to-[#0c1220]/40 hover:from-blue-600/10 hover:to-indigo-600/10 border border-white/10 hover:border-cyan-500/40 transition-all duration-300 cursor-pointer group text-left min-w-0 max-w-[200px] xs:max-w-[240px] shadow-[0_4px_20px_rgba(0,0,0,0.15)] active:scale-98"
+                >
+                  <div className="flex flex-col items-end leading-tight text-right select-none min-w-0 flex-1">
+                    <span className="text-[10px] sm:text-[11px] font-black text-white group-hover:text-cyan-400 transition-colors tracking-wide truncate w-full uppercase">
+                      {profile.nome}
+                    </span>
+                    <span className="text-[8px] xs:text-[9px] text-cyan-300/80 font-bold tracking-normal whitespace-normal line-clamp-1 w-full mt-0.5 text-right" title={profile.municipio}>
+                      {profile.municipio || "Serra - ES"}
+                    </span>
+                  </div>
+                  <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full p-0.5 bg-gradient-to-tr from-cyan-400 via-blue-500 to-indigo-500 shadow-[0_0_12px_rgba(34,211,238,0.25)] group-hover:shadow-[0_0_16px_rgba(34,211,238,0.45)] group-hover:scale-105 transition-all duration-300 flex items-center justify-center shrink-0">
+                    <SchoolAvatar 
+                      avatarUrl={profile.avatar_url} schoolName={profile.municipio}
+                      className="w-full h-full rounded-full"
+                      iconClassName="w-3.5 h-3.5"
+                    />
+                  </div>
+                </button>
+              )}
+            </div>
           </div>
 
-          {/* Right Side: Profile */}
-          <div className="flex items-center gap-2">
-            {profile && (
+          {/* Mobile HUD Bar: Budget, Score & Combo */}
+          {gameState && (
+            <div className="flex items-center justify-between gap-1.5 px-3 sm:px-6 py-1.5 border-t border-white/10 bg-[#050810]/55 w-full">
+              {/* Budget Pill */}
               <button
-                onClick={() => handleTabClick("profile")}
-                onMouseEnter={playTick}
-                className="flex items-center gap-2 px-2.5 py-1.5 sm:p-1.5 sm:pl-3 sm:pr-2.5 rounded-xl sm:rounded-2xl bg-gradient-to-r from-white/10 to-[#0c1220]/40 hover:from-blue-600/10 hover:to-indigo-600/10 border border-white/10 hover:border-cyan-500/40 transition-all duration-300 cursor-pointer group text-left min-w-0 max-w-[200px] xs:max-w-[240px] shadow-[0_4px_20px_rgba(0,0,0,0.15)] active:scale-98"
+                onClick={() => {
+                  playClick();
+                  setStatModal({ isOpen: true, type: "budget" });
+                }}
+                className="flex-1 min-w-0 flex items-center justify-center gap-1 bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 px-2 py-1 rounded-full shadow-[0_2px_10px_rgba(16,185,129,0.1)] hover:bg-emerald-500/20 active:scale-95 transition-all text-[10.5px] sm:text-xs font-bold font-mono cursor-pointer whitespace-nowrap"
+                title={`${t(lang, "hud_budget")} - ${lang === "pt" ? "Clique para ver detalhes" : lang === "es" ? "Haz clic para detalles" : "Click for details"}`}
               >
-                <div className="flex flex-col items-end leading-tight text-right select-none min-w-0 flex-1">
-                  <span className="text-[10px] sm:text-[11px] font-black text-white group-hover:text-cyan-400 transition-colors tracking-wide truncate w-full uppercase">
-                    {profile.nome}
-                  </span>
-                  <span className="text-[8px] xs:text-[9px] text-cyan-300/80 font-bold tracking-normal whitespace-normal line-clamp-2 w-full mt-0.5 text-right" title={profile.municipio}>
-                    {profile.municipio || "Serra - ES"}
-                  </span>
-                </div>
-                <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full p-0.5 bg-gradient-to-tr from-cyan-400 via-blue-500 to-indigo-500 shadow-[0_0_12px_rgba(34,211,238,0.25)] group-hover:shadow-[0_0_16px_rgba(34,211,238,0.45)] group-hover:scale-105 transition-all duration-300 flex items-center justify-center shrink-0">
-                  <SchoolAvatar 
-                    avatarUrl={profile.avatar_url} schoolName={profile.municipio}
-                    className="w-full h-full rounded-full"
-                    iconClassName="w-3.5 h-3.5"
-                  />
-                </div>
+                <span className="shrink-0">💰</span>
+                <span className="truncate">R$ {(gameState.budget * 1000).toLocaleString("pt-BR")},00</span>
               </button>
-            )}
-          </div>
+
+              {/* Score Pill */}
+              <button
+                onClick={() => {
+                  playClick();
+                  setStatModal({ isOpen: true, type: "score" });
+                }}
+                className="shrink-0 flex items-center justify-center gap-1 bg-yellow-500/10 border border-yellow-500/20 text-yellow-400 px-2.5 py-1 rounded-full shadow-[0_2px_10px_rgba(234,179,8,0.1)] hover:bg-yellow-500/20 active:scale-95 transition-all text-[10.5px] sm:text-xs font-bold font-mono cursor-pointer whitespace-nowrap"
+                title={`${t(lang, "hud_score")} - ${lang === "pt" ? "Clique para ver detalhes" : lang === "es" ? "Haz clic para detalles" : "Click for details"}`}
+              >
+                <span>⭐</span>
+                <span>{gameState.score} PTS</span>
+              </button>
+
+              {/* Combo Pill */}
+              <button
+                onClick={() => {
+                  playClick();
+                  setStatModal({ isOpen: true, type: "combo" });
+                }}
+                className="shrink-0 flex items-center justify-center gap-1 bg-orange-500/10 border border-orange-500/20 text-orange-400 px-2.5 py-1 rounded-full shadow-[0_2px_10px_rgba(249,115,22,0.1)] hover:bg-orange-500/20 active:scale-95 transition-all text-[10.5px] sm:text-xs font-bold font-mono cursor-pointer whitespace-nowrap"
+                title={`${t(lang, "hud_combo")} - ${lang === "pt" ? "Clique para ver detalhes" : lang === "es" ? "Haz clic para detalles" : "Click for details"}`}
+              >
+                <span>🔥</span>
+                <span>{gameState.combo > 0 ? `x${gameState.combo}` : "0"}</span>
+              </button>
+            </div>
+          )}
         </header>
 
         {/* Header for Desktop */}
